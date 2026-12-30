@@ -1,4 +1,5 @@
 import express from "express";
+import fileRoutes from "./routes/file.routes.js";
 
 const app = express();
 
@@ -10,5 +11,7 @@ app.get("/api/v1/health", (req, res) => {
     data: { status: "ok", message: "Media Vault API is running" },
   });
 });
+
+app.use("/api/v1/files", fileRoutes);
 
 export default app;
