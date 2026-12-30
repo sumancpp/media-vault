@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { File } from "../models/file.model.js";
+import { withThumbnail } from "../utils/cloudinary.util.js";
 
 /**
  * Helper to save file metadata to MongoDB.
@@ -50,7 +51,7 @@ export const listFiles = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       data: {
-        items: files,
+        items: files.map(withThumbnail),
         pagination: {
           page,
           limit,
@@ -94,7 +95,7 @@ export const getFileById = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      data: file,
+      data: withThumbnail(file),
     });
   } catch (err) {
     next(err);
