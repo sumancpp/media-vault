@@ -10,7 +10,11 @@ import {
 
 import { listFiles, getFileById } from "../controllers/file.controller.js";
 
+import { requireAuth } from "../middleware/auth.middleware.js";
+
 const router = express.Router();
+
+router.use(requireAuth);
 
 // Helper for multer errors
 const handleMulterError = (err, res, fieldHint = "file") => {
