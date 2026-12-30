@@ -1,13 +1,13 @@
 # Media Vault API
 
-A REST API built with Express, Multer, Cloudinary, and MongoDB where users can securely upload, view, replace, and delete their own files.
+A REST API built with Express, Multer, Cloudinary, and MongoDB where authenticated users can upload and view their own files.
 
 ## Features
-- **Authentication:** User registration & login with `bcryptjs` password hashing and JWT protection
-- **File Validation:** Type, size, count, and real content (magic bytes) verification using `file-type`
-- **Multi-Type Uploads:** Single image, batch images (up to 5 with rollback), profile form (`avatar` + `resume`), documents, and videos
-- **Storage & Sync:** Metadata saved in MongoDB with pagination, filtering, search, and Cloudinary cleanup on failure
-- **Security:** Owner-only access, 100 MB per-user storage limit, rate limiting, `helmet`, and `cors`
+- **Authentication:** User registration and login with `bcryptjs` password hashing and JWT-protected file routes
+- **File Validation:** Type, size, count, and file content (magic bytes) verification using `file-type`
+- **Uploads:** Single image, batch images (up to 5 with rollback), and profile form (`avatar` + PDF `resume`)
+- **Storage:** File metadata saved in MongoDB; Cloudinary uploads are cleaned up if saving fails
+- **File Access:** Owner-scoped listing and retrieval with pagination, filtering, search, and thumbnail URLs
 
 ## Tech Stack
 - **Runtime:** Node.js 22+ (ES Modules)
@@ -15,7 +15,7 @@ A REST API built with Express, Multer, Cloudinary, and MongoDB where users can s
 - **File Handling:** Multer (2.5.0+), `file-type`
 - **Cloud Storage:** Cloudinary
 - **Database:** MongoDB & Mongoose
-- **Auth & Security:** `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`
+- **Authentication:** `jsonwebtoken`, `bcryptjs`
 
 ## Prerequisites
 - Node.js 22 or later
@@ -70,11 +70,9 @@ media-vault/
 │   ├── middleware/    # Multer upload rules, content validation, JWT auth, error handling
 │   ├── models/        # Mongoose schemas (User, File)
 │   ├── routes/        # API route definitions (/auth, /files)
-│   ├── services/      # Cloudinary upload/delete helpers
 │   ├── utils/         # Shared utility functions
 │   ├── app.js         # Express app configuration and middleware mounting
 │   └── server.js      # Entry point that loads env and starts the server
-├── tmp/uploads/       # Temporary disk storage for video uploads (gitignored)
 ├── .env.example       # Template of required environment variables
 └── .gitignore         # Ignores node_modules, .env, and temporary uploads
 ```
@@ -85,15 +83,12 @@ media-vault/
 
 | Level | Method | Route | Purpose | Success |
 | :---: | :---: | :--- | :--- | :---: |
+| — | `GET` | `/health` | Health check | `200` |
 | 1 | `POST` | `/files/image` | Upload one image (`file`, max 5 MB) | `201` |
 | 2 | `POST` | `/files/images` | Upload up to 5 images (`files`, max 5 MB each) | `201` |
 | 2 | `POST` | `/files/profile` | Upload `avatar` (image) and `resume` (PDF) | `201` |
-| 2 | `POST` | `/files/document` | Upload a PDF or DOCX document (max 10 MB) | `201` |
-| 2 | `POST` | `/files/video` | Upload a video (MP4/WEBM, max 50 MB) | `201` |
 | 3 | `GET` | `/files?page=1&limit=10&type=image&search=invoice` | List files with pagination, filter & search | `200` |
 | 3 | `GET` | `/files/:id` | Get one file by ID | `200` |
-| 3 | `PUT` | `/files/:id` | Replace a file | `200` |
-| 3 | `DELETE` | `/files/:id` | Delete a file from Cloudinary & MongoDB | `200` |
 | 4 | `POST` | `/auth/register` | Register a new user | `201` |
 | 4 | `POST` | `/auth/login` | Log in and receive a JWT | `200` |
 
@@ -102,5 +97,4 @@ media-vault/
 | Kind | Allowed Types | Max Size | Multer Storage | Max Files |
 | :--- | :--- | :---: | :---: | :---: |
 | Image | JPG, PNG, WEBP | 5 MB | Memory | 5 |
-| Document | PDF, DOCX | 10 MB | Memory | 1 |
-| Video | MP4, WEBM | 50 MB | Disk | 1 |
+| Profile resume | PDF | 10 MB | Memory | 1 |

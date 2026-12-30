@@ -5,7 +5,7 @@ const fileSchema = new mongoose.Schema(
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: false, // Will be set to true/required in Level 4
+      required: true,
     },
     originalName: {
       type: String,

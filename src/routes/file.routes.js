@@ -1,3 +1,4 @@
+
 import express from "express";
 import {
   uploadSingleImage,
@@ -8,9 +9,14 @@ import {
   validateProfileContent,
 } from "../middleware/upload.middleware.js";
 
-import { listFiles, getFileById } from "../controllers/file.controller.js";
-
 import { requireAuth } from "../middleware/auth.middleware.js";
+import {
+  listFiles,
+  getFileById,
+  uploadImage,
+  uploadImages,
+  uploadProfile,
+} from "../controllers/file.controller.js";
 
 const router = express.Router();
 
@@ -64,17 +70,7 @@ router.post(
     });
   },
   validateImageContent,
-  (req, res) => {
-    return res.status(201).json({
-      success: true,
-      data: {
-        originalName: req.file.originalname,
-        detectedMime: req.file.detectedMime,
-        size: req.file.size,
-        message: "Image validated successfully (ready for Cloudinary upload)",
-      },
-    });
-  }
+  uploadImage
 );
 
 // POST /api/v1/files/images (Level 2 - Multiple images with rollback support)
@@ -87,39 +83,7 @@ router.post(
     });
   },
   validateMultipleImagesContent,
-  async (req, res) => {
-    const uploadedPublicIds = []; // Mehfooz will push Cloudinary public_id here
-
-    try {
-      const results = req.files.map((file) => ({
-        originalName: file.originalname,
-        detectedMime: file.detectedMime,
-        size: file.size,
-      }));
-
-      return res.status(201).json({
-        success: true,
-        data: {
-          count: results.length,
-          files: results,
-          message: "All images validated successfully (ready for Cloudinary batch upload)",
-        },
-      });
-    } catch (err) {
-      // Batch rollback: if any upload fails, delete already uploaded files
-      if (uploadedPublicIds.length > 0) {
-        // TODO (with Mehfooz's Cloudinary service):
-        // await Promise.allSettled(uploadedPublicIds.map((id) => deleteFromCloudinary(id)));
-      }
-      return res.status(502).json({
-        success: false,
-        error: {
-          code: "UPLOAD_FAILED",
-          message: "Batch upload failed and changes were rolled back.",
-        },
-      });
-    }
-  }
+  uploadImages
 );
 
 // POST /api/v1/files/profile (Level 2 - Avatar + Resume)
@@ -132,27 +96,7 @@ router.post(
     });
   },
   validateProfileContent,
-  (req, res) => {
-    const avatar = req.files.avatar[0];
-    const resume = req.files.resume[0];
-
-    return res.status(201).json({
-      success: true,
-      data: {
-        avatar: {
-          originalName: avatar.originalname,
-          detectedMime: avatar.detectedMime,
-          size: avatar.size,
-        },
-        resume: {
-          originalName: resume.originalname,
-          detectedMime: resume.detectedMime,
-          size: resume.size,
-        },
-        message: "Profile files validated successfully (ready for Cloudinary upload)",
-      },
-    });
-  }
+  uploadProfile
 );
 
 // GET /api/v1/files (Level 3 - List with pagination, filter & search)
