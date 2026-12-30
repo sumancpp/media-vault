@@ -8,6 +8,8 @@ import {
   validateProfileContent,
 } from "../middleware/upload.middleware.js";
 
+import { listFiles, getFileById } from "../controllers/file.controller.js";
+
 const router = express.Router();
 
 // Helper for multer errors
@@ -148,5 +150,11 @@ router.post(
     });
   }
 );
+
+// GET /api/v1/files (Level 3 - List with pagination, filter & search)
+router.get("/", listFiles);
+
+// GET /api/v1/files/:id (Level 3 - Get one file)
+router.get("/:id", getFileById);
 
 export default router;
