@@ -7,6 +7,12 @@ import {
   validateMultipleImagesContent,
   uploadProfileFiles,
   validateProfileContent,
+  uploadDocument as uploadDocumentMiddleware,
+  validateDocumentContent,
+  uploadVideo as uploadVideoMiddleware,
+  validateVideoContent,
+  uploadReplaceFile,
+  validateReplaceFileContent,
 } from "../middleware/upload.middleware.js";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
@@ -16,6 +22,10 @@ import {
   uploadImage,
   uploadImages,
   uploadProfile,
+  uploadDocument,
+  uploadVideo,
+  replaceFile,
+  deleteFile,
 } from "../controllers/file.controller.js";
 
 const router = express.Router();
@@ -99,10 +109,52 @@ router.post(
   uploadProfile
 );
 
+// POST /api/v1/files/document (Level 2 - Single document)
+router.post(
+  "/document",
+  (req, res, next) => {
+    uploadDocumentMiddleware(req, res, (err) => {
+      if (err) return handleMulterError(err, res, "file");
+      next();
+    });
+  },
+  validateDocumentContent,
+  uploadDocument
+);
+
+// POST /api/v1/files/video (Level 2 - Single video with disk temp cleanup)
+router.post(
+  "/video",
+  (req, res, next) => {
+    uploadVideoMiddleware(req, res, (err) => {
+      if (err) return handleMulterError(err, res, "file");
+      next();
+    });
+  },
+  validateVideoContent,
+  uploadVideo
+);
+
 // GET /api/v1/files (Level 3 - List with pagination, filter & search)
 router.get("/", listFiles);
 
 // GET /api/v1/files/:id (Level 3 - Get one file)
 router.get("/:id", getFileById);
+
+// PUT /api/v1/files/:id (Level 3 - Replace one file)
+router.put(
+  "/:id",
+  (req, res, next) => {
+    uploadReplaceFile(req, res, (err) => {
+      if (err) return handleMulterError(err, res, "file");
+      next();
+    });
+  },
+  validateReplaceFileContent,
+  replaceFile
+);
+
+// DELETE /api/v1/files/:id (Level 3 - Delete one file)
+router.delete("/:id", deleteFile);
 
 export default router;

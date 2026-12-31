@@ -6,12 +6,19 @@ dotenv.config();
 
 const PORT = process.env.PORT || 5000;
 
-if (!process.env.MONGO_URI) {
-  throw new Error("MONGO_URI is not configured. Add it to your .env file.");
-}
+const REQUIRED_ENV_VARS = [
+  "MONGO_URI",
+  "JWT_SECRET",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
+];
 
-if (!process.env.JWT_SECRET) {
-  throw new Error("JWT_SECRET is not configured. Add it to your .env file.");
+const missingEnvVars = REQUIRED_ENV_VARS.filter((name) => !process.env[name]);
+if (missingEnvVars.length > 0) {
+  throw new Error(
+    `Missing required environment variable(s): ${missingEnvVars.join(", ")}. Add them to your .env file.`
+  );
 }
 
 try {

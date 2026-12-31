@@ -1,11 +1,20 @@
+import fs from "fs";
+import path from "path";
 import multer from "multer";
-import { fileTypeFromBuffer } from "file-type";
+import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ALLOWED_PDF_TYPES = ["application/pdf"];
+const ALLOWED_DOCUMENT_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50 MB
+const TMP_UPLOAD_DIR = path.resolve("tmp/uploads");
 
 const storage = multer.memoryStorage();
 
@@ -182,6 +191,190 @@ export const validateProfileContent = async (req, res, next) => {
 
     avatar.detectedMime = avatarType.mime;
     resume.detectedMime = resumeType.mime;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+// --- Level 2: Single Document (PDF / DOCX) ---
+const documentFileFilter = (req, file, cb) => {
+  if (!ALLOWED_DOCUMENT_TYPES.includes(file.mimetype)) {
+    const err = new Error("Only PDF and DOCX documents are allowed");
+    err.statusCode = 415;
+    err.code = "UNSUPPORTED_MEDIA_TYPE";
+    return cb(err, false);
+  }
+  cb(null, true);
+};
+
+export const uploadDocument = multer({
+  storage,
+  limits: { fileSize: MAX_DOCUMENT_SIZE, files: 1 },
+  fileFilter: documentFileFilter,
+}).single("file");
+
+export const validateDocumentContent = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "NO_FILE",
+          message: "No file uploaded. Please attach a document in the 'file' field.",
+        },
+      });
+    }
+
+    const detectedType = await fileTypeFromBuffer(req.file.buffer);
+    if (!detectedType || !ALLOWED_DOCUMENT_TYPES.includes(detectedType.mime)) {
+      return res.status(415).json({
+        success: false,
+        error: {
+          code: "INVALID_FILE_CONTENT",
+          message: "File content does not match a valid PDF or DOCX document.",
+        },
+      });
+    }
+
+    req.file.detectedMime = detectedType.mime;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+// --- Level 2: Single Video (MP4 / WEBM, disk storage in tmp/uploads/) ---
+const videoStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    fs.mkdirSync(TMP_UPLOAD_DIR, { recursive: true });
+    cb(null, TMP_UPLOAD_DIR);
+  },
+  filename: (req, file, cb) => {
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+    cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}-${safeName}`);
+  },
+});
+
+const videoFileFilter = (req, file, cb) => {
+  if (!ALLOWED_VIDEO_TYPES.includes(file.mimetype)) {
+    const err = new Error("Only MP4 and WEBM videos are allowed");
+    err.statusCode = 415;
+    err.code = "UNSUPPORTED_MEDIA_TYPE";
+    return cb(err, false);
+  }
+  cb(null, true);
+};
+
+export const uploadVideo = multer({
+  storage: videoStorage,
+  limits: { fileSize: MAX_VIDEO_SIZE, files: 1 },
+  fileFilter: videoFileFilter,
+}).single("file");
+
+export const validateVideoContent = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "NO_FILE",
+          message: "No file uploaded. Please attach a video in the 'file' field.",
+        },
+      });
+    }
+
+    const detectedType = await fileTypeFromFile(req.file.path);
+    if (!detectedType || !ALLOWED_VIDEO_TYPES.includes(detectedType.mime)) {
+      await fs.promises.unlink(req.file.path).catch((err) => {
+        if (err.code !== "ENOENT") {
+          console.error("Failed to remove invalid temp video:", err);
+        }
+      });
+      return res.status(415).json({
+        success: false,
+        error: {
+          code: "INVALID_FILE_CONTENT",
+          message: "File content does not match a valid MP4 or WEBM video.",
+        },
+      });
+    }
+
+    req.file.detectedMime = detectedType.mime;
+    next();
+  } catch (err) {
+    if (req.file?.path) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+    }
+    next(err);
+  }
+};
+
+// --- Level 3: Replace File (image, document, or video) ---
+const ALLOWED_REPLACE_TYPES = [
+  ...ALLOWED_IMAGE_TYPES,
+  ...ALLOWED_DOCUMENT_TYPES,
+  ...ALLOWED_VIDEO_TYPES,
+];
+
+const replaceFileFilter = (req, file, cb) => {
+  if (!ALLOWED_REPLACE_TYPES.includes(file.mimetype)) {
+    const err = new Error(
+      "Only JPG, PNG, WEBP, PDF, DOCX, MP4, and WEBM files are allowed"
+    );
+    err.statusCode = 415;
+    err.code = "UNSUPPORTED_MEDIA_TYPE";
+    return cb(err, false);
+  }
+  cb(null, true);
+};
+
+export const uploadReplaceFile = multer({
+  storage,
+  limits: { fileSize: MAX_VIDEO_SIZE, files: 1 },
+  fileFilter: replaceFileFilter,
+}).single("file");
+
+export const validateReplaceFileContent = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "NO_FILE",
+          message: "No file uploaded. Please attach a replacement file in the 'file' field.",
+        },
+      });
+    }
+
+    const detectedType = await fileTypeFromBuffer(req.file.buffer);
+    if (!detectedType || !ALLOWED_REPLACE_TYPES.includes(detectedType.mime)) {
+      return res.status(415).json({
+        success: false,
+        error: {
+          code: "INVALID_FILE_CONTENT",
+          message: "File content does not match a supported image, document, or video type.",
+        },
+      });
+    }
+
+    const maxSize = ALLOWED_IMAGE_TYPES.includes(detectedType.mime)
+      ? MAX_IMAGE_SIZE
+      : ALLOWED_DOCUMENT_TYPES.includes(detectedType.mime)
+        ? MAX_DOCUMENT_SIZE
+        : MAX_VIDEO_SIZE;
+
+    if (req.file.size > maxSize) {
+      return res.status(413).json({
+        success: false,
+        error: {
+          code: "LIMIT_FILE_SIZE",
+          message: `File too large. Maximum allowed size for ${detectedType.mime} is ${maxSize / (1024 * 1024)} MB.`,
+        },
+      });
+    }
+
+    req.file.detectedMime = detectedType.mime;
     next();
   } catch (err) {
     next(err);
